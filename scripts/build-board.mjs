@@ -363,144 +363,100 @@ for (const k of ["m", "c"]) {
   for (const x of out[k].days) for (const r of x.rows) { names.add(r[0]); marketsShown.add(r[7]); }
   for (const b of out[k].big) { names.add(b[0]); marketsShown.add(b[1]); }
 }
-// ---------- each contestant's PnL on the contest's markets, inside the contest window ----------
-// XO's board has a pnlUsdc, but on a volume contest it is 0 for many traders who did make or lose money, so it is
-// worked out here instead, the way XO's non-zero figures are (checked to the cent): every sale or payout made inside
-// the window on a market in the contest's scope counts shares × price minus their cost at the average entry price,
-// with buys from before the window in that average. Fees aren't taken off; positions still open don't count.
-// Private profiles show no trades, so they get null and the page falls back on XO's own figure.
-// state.contestPnl: { slug, cats: { marketId: [inScope 0/1, createdAt ms] }, users: { username: { at, p } } }
-const CPNL_EVERY = 6 * 36e5, CPNL_BUDGET = 5 * 6e4;
-async function contestPnl() {
-  const k = state.contest;
-  if (!k || !k.items || !k.items.length || now < k.start) return;
-  const scope = (k.detail && k.detail.scopePath) || [], products = (k.detail && k.detail.products) || ["markets"];
-  if (!scope.length) return;
-  if (!state.contestPnl || state.contestPnl.slug !== cfg.contest.slug) state.contestPnl = { slug: cfg.contest.slug, cats: {}, users: {} };
-  const cp = state.contestPnl, t0 = Date.now();
-  const due = (x) => !x || (x.at < k.end + 36e5 && now - x.at > CPNL_EVERY); // once read after the end it stays
-  const todo = k.items.map((it) => it.username).filter((u) => due(cp.users[u])).sort((a, b) => ((cp.users[a] || {}).at || 0) - ((cp.users[b] || {}).at || 0));
-  const cat = async (id) => {
-    if (!cp.cats[id]) {
-      const m = await getJSON(`${API}/markets/${id}`), names = ((m && (m.data || m).categoryPath) || []).map((c) => c.name);
-      cp.cats[id] = [scope.every((s, i) => names[i] === s) ? 1 : 0, Date.parse((m && (m.data || m).createdAt) || "") || 0];
-    }
-    return cp.cats[id];
-  };
-  for (const u of todo) {
-    if (Date.now() - t0 > CPNL_BUDGET) { console.log(`contest PnL: ${todo.length - todo.indexOf(u)} traders left for the next run`); break; }
-    const prof = await getJSON(`${API}/profiles/${encodeURIComponent(u)}`);
-    if (!prof || prof.isPrivate) { cp.users[u] = { at: now, p: null }; continue; }
-    const rows = [];
-    for (const sc of ["", ...(products.includes("convictions") ? ["&marketScope=onlyConviction"] : [])]) {
-      let floor = k.start, floored = false; // read back to the window's start, then on to the oldest contest market traded in it
-      for (let page = 1; page <= 2000; page++) {
-        const d = await getJSON(`${API}/profiles/${encodeURIComponent(u)}/activities?take=100&page=${page}${sc}`);
-        const got = (d && d.data) || [];
-        rows.push(...got);
-        if (!got.length || page >= ((d.meta && d.meta.pageCount) || 0)) break;
-        const oldest = Date.parse(got[got.length - 1].date);
-        if (oldest < k.start && !floored) {
-          floored = true;
-          for (const r of rows) {
-            const at = Date.parse(r.date);
-            if (at >= k.start && at < k.end) { const c = await cat(r.marketId); if (c[0] && c[1]) floor = Math.min(floor, c[1]); }
-          }
-        }
-        if (oldest < floor) break;
-      }
-    }
-    const pos = new Map();
-    let p = 0;
-    for (const r of rows.reverse().sort((a, b) => Date.parse(a.date) - Date.parse(b.date))) { // oldest first; ties keep feed order
-      const at = Date.parse(r.date);
-      if (at >= k.end) break;
-      const m = /^(Bought|Sold|Redeemed) ([\d.]+) (.+) shares @ \$([\d.]+)/.exec(r.description || "");
-      if (!m || !(await cat(r.marketId))[0]) continue;
-      const key = r.marketId + "|" + m[3], sh = Number(m[2]), q = pos.get(key) || [0, 0];
-      if (m[1] === "Bought") { q[0] += sh; q[1] += Number(r.volumeInUSD || 0); }
-      else {
-        const take = Math.min(sh, q[0]), cost = q[0] > 0 ? (q[1] / q[0]) * take : 0;
-        if (at >= k.start) p += sh * Number(m[4]) - cost;
-        q[0] -= take; q[1] -= cost;
-      }
-      pos.set(key, q);
-    }
-    cp.users[u] = { at: now, p: r2(p) };
+// ---------- XO's contests ----------
+// Every contest XO lists (GET /contests: live, upcoming and ended, `hubSection`) that runs on markets or convictions.
+// The page shows them as a list; each one opens its own board. While a contest runs, every run records each trader's
+// score when it changed (XO keeps no history), and the race chart is drawn from that record. Once a contest has been
+// read after its end it is final and never fetched again. An empty answer never replaces a full one.
+// state.contests: slug -> { name, start, end, spark, sparkTo, updatedAt, matches, detail, items, official: { username: [[unixSeconds, score], ...] } }
+const SITE_PRODUCTS = ["markets", "convictions"];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+const DETAIL_KEYS = ["scopeLabel", "scopePath", "products", "objective", "description", "marketCount", "budgetCp", "budgetUsdc", "participantCount", "prizeBands", "minQualifyingVolumeUsdc", "minTradeUsdc", "maxVolumePerMarketUsdc", "minEligibleExecutionPrice", "maxEligibleExecutionPrice", "eligibility"];
+state.contests ??= {};
+if (state.contest && cfg.contest && cfg.contest.slug && !state.contests[cfg.contest.slug]) // the one contest of earlier versions
+  state.contests[cfg.contest.slug] = { ...state.contest, official: state.official || {} };
+delete state.contest; delete state.official; delete state.contestPnl;
+let hub = null;
+try {
+  const d = await getJSON(`${API}/contests`);
+  if (d && Array.isArray(d.items)) hub = d.items.filter((c) => (c.products || []).some((p) => SITE_PRODUCTS.includes(p)) && !c.cancelled);
+} catch (e) { if (e instanceof Abort) throw e; console.log("contest list skipped:", e.message); }
+if (hub) state.hub = hub.map((c) => ({
+  ...pick(c, ["slug", "name", "description", "hubSection", "status", "featured", "objective", "scopeLabel", "scopePath", "products", "participantCount", "budgetCp", "budgetUsdc", "marketCount"]),
+  start: Date.parse(c.startAt), end: Date.parse(c.endAt), thumbs: (c.marketThumbnails || []).slice(0, 3),
+}));
+async function trackContest(c) {
+  const slug = c.slug, s = (state.contests[slug] ??= { official: {} });
+  const base = `${API}/contests/${encodeURIComponent(slug)}`, detail = await getJSON(base);
+  if (!detail) throw new Error("no such contest");
+  const items = [];
+  for (let page = 1; page <= 20; page++) {
+    const d = await getJSON(`${base}/leaderboard?page=${page}&pageSize=50`);
+    if (!d || !d.items) break;
+    items.push(...d.items);
+    if (!d.items.length || items.length >= (d.total || 0)) break;
   }
-}
-
-// ---------- XO's contest board ----------
-// Only traders who joined the contest, scored by XO. XO keeps no history, so every run records each trader's score when
-// it changed; the race chart is drawn from that record. state.official: username -> [[unixSeconds, score], ...]
-// The page reads XO's board directly and falls back on the copy kept here, so the final standings stay up if XO stops
-// serving it after the end. An empty answer never replaces a full one.
-if (cfg.contest && cfg.contest.slug) {
-  try {
-    const base = `${API}/contests/${encodeURIComponent(cfg.contest.slug)}`, detail = await getJSON(base);
-    if (!detail) throw new Error("no such contest");
-    const items = [];
+  const start = Date.parse(detail.startAt), end = Date.parse(detail.endAt);
+  for (const it of items) {
+    const h = (s.official[it.username] ??= []), last = h[h.length - 1], v = r2(Number(it.score || 0));
+    if (!last || last[1] !== v) h.push([Math.floor(now / 1000), v]);
+  }
+  // no race for a contest first seen after its end: there is no record of how it went
+  const seenBefore = Object.values(s.official).some((h) => h[0] && h[0][0] * 1000 <= end);
+  const to = Math.min(now, end), spark = {};
+  if (now > start && seenBefore) for (const it of items) {
+    const h = s.official[it.username], line = new Array(CONTEST_SPARK);
+    for (let i = 0, j = -1; i < CONTEST_SPARK; i++) {
+      const t = (start + ((i + 1) / CONTEST_SPARK) * (to - start)) / 1000;
+      while (j + 1 < h.length && h[j + 1][0] <= t) j++;
+      line[i] = j < 0 ? 0 : h[j][1];
+    }
+    spark[it.username] = line;
+  }
+  // the contest's matches, from the events its markets belong to. An event is re-read every 6 hours in case a match
+  // moves; one without a kickoff (a season winner) never gets one. state.contestEvents: eventId -> { at, s, t, l, k, i }
+  const events = {}; // eventId -> a market's picture, for an event with none of its own
+  if (now < end) {
     for (let page = 1; page <= 20; page++) {
-      const d = await getJSON(`${base}/leaderboard?page=${page}&pageSize=50`);
+      const d = await getJSON(`${base}/markets?page=${page}&pageSize=50`);
       if (!d || !d.items) break;
-      items.push(...d.items);
-      if (!d.items.length || items.length >= (d.total || 0)) break;
+      for (const m of d.items) if (m.eventId) events[m.eventId] ??= m.imageUrl;
+      if (!d.hasMore || !d.items.length) break;
     }
-    const start = Date.parse(detail.startAt), end = Date.parse(detail.endAt);
-    state.official ??= {};
-    for (const it of items) {
-      const h = (state.official[it.username] ??= []), last = h[h.length - 1], v = r2(Number(it.score || 0));
-      if (!last || last[1] !== v) h.push([Math.floor(now / 1000), v]);
-    }
-    const to = Math.min(now, end), spark = {};
-    if (now > start) for (const it of items) {
-      const h = state.official[it.username], line = new Array(CONTEST_SPARK);
-      for (let i = 0, j = -1; i < CONTEST_SPARK; i++) {
-        const t = (start + ((i + 1) / CONTEST_SPARK) * (to - start)) / 1000;
-        while (j + 1 < h.length && h[j + 1][0] <= t) j++;
-        line[i] = j < 0 ? 0 : h[j][1];
-      }
-      spark[it.username] = line;
-    }
-    // the contest's matches, from the events its markets belong to. An event is re-read every 6 hours in case a match
-    // moves; one without a kickoff (a season winner) never gets one. state.contestEvents: eventId -> { at, s, t, l, k, i }
-    const events = {}; // eventId -> a market's picture, for an event with none of its own
-    if (now < end) {
-      for (let page = 1; page <= 20; page++) {
-        const d = await getJSON(`${base}/markets?page=${page}&pageSize=50`);
-        if (!d || !d.items) break;
-        for (const m of d.items) {
-          events[m.eventId] ??= m.imageUrl;
-        }
-        if (!d.hasMore || !d.items.length) break;
-      }
-    }
-    state.contestEvents ??= {};
-    for (const id of Object.keys(events)) {
-      const had = state.contestEvents[id];
-      if (had && (!had.k || now - had.at < 6 * 36e5)) continue;
-      const d = await getJSON(`${API}/v1/events/${encodeURIComponent(id)}`), e = d && (d.data || d);
-      if (!e || !e.slug) continue;
-      const kick = Date.parse((e.metadata || {}).kickoffAt || "");
-      const media = e.media || [], pic = (media.find((m) => m.role === "icon") || media[0] || {}).url || null;
-      state.contestEvents[id] = { at: now, s: e.slug, t: e.title, l: (e.description || "").split(" · ")[0], k: kick || null, i: pic };
-    }
-    const matches = Object.keys(events).map((id) => [id, state.contestEvents[id]]).filter(([, e]) => e && e.k && now < e.k + 3 * 36e5)
-      .map(([id, e]) => [e.s, e.t, e.l, e.k, e.k + 3 * 36e5, e.i || events[id] || null]);
-    const keep = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
-    state.contest = {
-      name: detail.name, start, end, spark, sparkTo: to, updatedAt: now, matches,
-      detail: keep(detail, ["scopeLabel", "marketCount", "budgetCp", "budgetUsdc", "participantCount", "prizeBands", "minQualifyingVolumeUsdc", "minTradeUsdc", "maxVolumePerMarketUsdc", "eligibility", "scopePath", "products"]),
-      items: items.length || !state.contest ? items.map((it) => keep(it, ["username", "profilePictureUrl", "pnlUsdc", "score", "volumeUsdc", "qualified", "rank"])) : state.contest.items,
-    };
-  } catch (e) { console.log("contest board skipped:", e.message); }
-  try { await contestPnl(); } catch (e) { if (e instanceof Abort) throw e; console.log("contest PnL skipped:", e.message); }
-  if (state.contest) {
-    const k = state.contest, cp = state.contestPnl && state.contestPnl.slug === cfg.contest.slug ? state.contestPnl : null;
-    out.event = { slug: cfg.contest.slug, url: cfg.contest.url || null, name: k.name, start: k.start, end: k.end, spark: k.spark, sparkTo: k.sparkTo, matches: k.matches || [], board: { updatedAt: k.updatedAt, detail: k.detail, items: k.items },
-      pnl: cp ? Object.fromEntries(Object.entries(cp.users).map(([u, x]) => [u, x.p])) : null };
-    for (const it of k.items) names.add(it.username);
   }
+  state.contestEvents ??= {};
+  for (const id of Object.keys(events)) {
+    const had = state.contestEvents[id];
+    if (had && (!had.k || now - had.at < 6 * 36e5)) continue;
+    const d = await getJSON(`${API}/v1/events/${encodeURIComponent(id)}`), e = d && (d.data || d);
+    if (!e || !e.slug) continue;
+    const kick = Date.parse((e.metadata || {}).kickoffAt || "");
+    const media = e.media || [], pic = (media.find((m) => m.role === "icon") || media[0] || {}).url || null;
+    state.contestEvents[id] = { at: now, s: e.slug, t: e.title, l: (e.description || "").split(" · ")[0], k: kick || null, i: pic };
+  }
+  const matches = Object.keys(events).map((id) => [id, state.contestEvents[id]]).filter(([, e]) => e && e.k && now < e.k + 3 * 36e5)
+    .map(([id, e]) => [e.s, e.t, e.l, e.k, e.k + 3 * 36e5, e.i || events[id] || null]);
+  Object.assign(s, {
+    name: detail.name, start, end, spark, sparkTo: to, updatedAt: now, matches,
+    detail: pick(detail, DETAIL_KEYS),
+    items: items.length || !s.items ? items.map((it) => pick(it, ["username", "profilePictureUrl", "score", "volumeUsdc", "pnlUsdc", "qualified", "rank"])) : s.items,
+  });
+}
+for (const c of state.hub || []) {
+  const s = state.contests[c.slug];
+  if (s && s.updatedAt > s.end + 36e5 && s.detail && s.detail.objective) continue; // final (one from an earlier version is read once more for the fields added since)
+  if (now < c.start - DAY && s) continue; // more than a day to go: the list has what the page needs
+  try { await trackContest(c); } catch (e) { if (e instanceof Abort) throw e; console.log(`contest ${c.slug} skipped:`, e.message); }
+}
+// contests that left XO's list stay as they were; ones never tracked (ended before this version) have only the list row
+out.contests = state.hub || [];
+out.events = {};
+for (const [slug, k] of Object.entries(state.contests)) {
+  if (!k.items) continue;
+  const row = (state.hub || []).find((c) => c.slug === slug);
+  out.events[slug] = { slug, url: `https://app.xo.market/contests/${slug}`, name: k.name, start: k.start, end: k.end, spark: k.spark, sparkTo: k.sparkTo, matches: k.matches || [],
+    section: row ? row.hubSection : k.end <= now ? "ended" : k.start > now ? "upcoming" : "live", board: { updatedAt: k.updatedAt, detail: k.detail, items: k.items } };
+  for (const it of k.items) names.add(it.username);
 }
 
 out.users = Object.fromEntries([...names].map((u) => [u, state.meta[u] || ["", 0, ""]]));

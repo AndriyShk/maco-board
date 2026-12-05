@@ -103,6 +103,47 @@
   }
   /* it's over: results only, the contest card on its own */
   :root[data-view="comp"][data-final] .hero { grid-template-columns: minmax(0,1fr); }
+  /* the contests list: one row per contest, the way XO's Compete page lists them */
+  .hub { margin-top: 16px; }
+  .hub .tabs { border-bottom: 1px solid var(--line); }
+  .hub-list { display: flex; flex-direction: column; }
+  .hrow { display: grid; grid-template-columns: 68px minmax(0,1fr) 150px 90px 20px; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line-soft); text-decoration: none; color: inherit; cursor: pointer; transition: background .12s; }
+  .hrow:last-child { border-bottom: 0; }
+  .hrow:hover { background: var(--control); }
+  .hthumbs { display: flex; align-items: center; }
+  .hthumbs > * { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: var(--control); border: 2px solid var(--card); flex: none; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--ink-2); }
+  .hthumbs > * + * { margin-left: -12px; }
+  .hthumbs .ic { font-size: 18px; }
+  .hthumbs .btc { background: #f7931a; color: #fff; font-size: 17px; }
+  .hmeta { font-size: 12.5px; color: var(--ink-3); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .hmeta b { color: var(--ink-2); font-weight: 600; }
+  .hmeta .live { color: var(--pos); }
+  .hmeta .live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--pos); margin-right: 6px; vertical-align: 1px; }
+  .hname { display: block; font-size: 17px; font-weight: 700; margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hsub { display: block; font-size: 12.5px; color: var(--ink-3); }
+  .hcol { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .hcol small { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 4px; }
+  .hcol .amt { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 700; font-size: 14px; }
+  .feat { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+  .feat h2 { font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+  .feat .pool { font-size: 16px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .feat .pool .cp { color: var(--up-text); } .feat .pool .usdc { color: #4f8ff0; }
+  .feat p { color: var(--ink-2); font-size: 13.5px; }
+  .feat .fstats { color: var(--ink-3); font-size: 12.5px; }
+  .feat .c-btn { margin-top: auto; align-self: flex-start; }
+  .hcol b.n { font-size: 16px; font-weight: 700; }
+  .hgo { color: var(--ink-3); }
+  .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
+  .back:hover { color: var(--ink); }
+  @media (max-width: 700px) {
+    .hrow { grid-template-columns: 50px minmax(0,1fr) 16px; gap: 10px 12px; padding: 14px 14px; }
+    .hrow .hcol { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+    .hthumbs > :nth-child(n+3) { display: none; }
+    .hrow .hcol small { margin: 0; }
+    .hrow .hcol .amt { font-size: 13px; }
+    .hrow .hgo { grid-column: 3; grid-row: 1; }
+    .hthumbs > * { width: 28px; height: 28px; }
+  }
   .win .when { font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
   /* the contest's rules, from XO */
   .rules-card { margin-top: 16px; padding: 16px 20px; }
@@ -542,7 +583,7 @@
     <span class="sp"></span>
     <!-- one page: XO's markets, its convictions, and the contest while one is set (config.json "contest") -->
     <div class="seg views" id="views" role="group" aria-label="Board">
-      <button data-board="m" aria-pressed="true"><span class="v-emoji" aria-hidden="true">📊 </span>Markets</button><button data-board="c" aria-pressed="false"><span class="v-emoji" aria-hidden="true">👫 </span>Convictions</button><button data-board="f" aria-pressed="false" id="comp-tab" hidden><span class="v-emoji" aria-hidden="true">⚽ </span>Contest</button>
+      <button data-board="m" aria-pressed="true"><span class="v-emoji" aria-hidden="true">📊 </span>Markets</button><button data-board="c" aria-pressed="false"><span class="v-emoji" aria-hidden="true">👫 </span>Convictions</button><button data-board="f" aria-pressed="false" id="comp-tab" hidden><span class="v-emoji" aria-hidden="true">🏆 </span>Contests</button>
     </div>
     <button class="icon-btn" id="theme" aria-label="Switch light / dark theme">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
@@ -578,7 +619,24 @@
       <div class="wins-list" id="wins-list"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div></div>
     </div>
 
+    <div class="card intro v-hub" hidden>
+      <div class="eyebrow"><span class="chip">XO contests</span><span class="chip up" id="h-chip"></span></div>
+      <h1><span class="h-emoji" aria-hidden="true">🏆</span>Trading <em>contests</em></h1>
+      <p class="lede" id="h-lede">Every contest XO Market runs on markets and convictions: the live ones with their race and leaderboard, the ones coming up, and the final standings of the ones that are over.</p>
+      <div class="today">
+        <div class="today-head"><b>All contests</b><small>on markets and convictions</small></div>
+        <div class="totals" aria-label="All contests">
+          <div class="total"><small>Contests</small><b class="num" id="h-n">–</b></div>
+          <div class="total"><small>Prize pools</small><b class="num" id="h-usdc">–</b></div>
+          <div class="total"><small>Traders</small><b class="num" id="h-traders">–</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card feat v-hub" id="h-feat" hidden></div>
+
     <div class="card intro v-comp" hidden>
+      <a class="back" href="#contest" id="c-back">← All contests</a>
       <div class="eyebrow">
         <span class="chip" id="c-scope"></span>
         <span class="chip up" id="c-phase"></span>
@@ -611,8 +669,15 @@
 
     <div class="card nudge v-comp" id="c-nudge" hidden>
       <div class="nudge-head"><span class="nudge-ic" aria-hidden="true">!</span><b>Don't forget to press Join</b></div>
-      <p>Only trades after you join count. Trading football on XO without joining doesn't get you on this board. <a class="nudge-link" id="c-nudge-join" target="_blank" rel="noopener">Join on XO ↗</a></p>
+      <p>Only trades after you join count. Trading <span id="c-nudge-noun">football</span> on XO without joining doesn't get you on this board. <a class="nudge-link" id="c-nudge-join" target="_blank" rel="noopener">Join on XO ↗</a></p>
     </div>
+  </section>
+
+  <section class="card hub v-hub" hidden>
+    <div class="tabs" role="tablist" id="h-tabs" aria-label="Contest status">
+      <button class="tab" role="tab" data-sec="live" aria-selected="false">Live</button><button class="tab" role="tab" data-sec="upcoming" aria-selected="false">Upcoming</button><button class="tab" role="tab" data-sec="ended" aria-selected="false">Ended</button>
+    </div>
+    <div class="hub-list" id="h-list"></div>
   </section>
 
   <section class="card rules-card v-comp" id="c-rules" hidden>
@@ -643,7 +708,7 @@
     <div class="race-box sk-box"><canvas id="race-cv" role="img" aria-label="Line chart of the leaders' cumulative PnL through today"></canvas></div>
     <div class="race-legend"><span class="v-today"><i class="dash"></i>$0 line</span>
       <span class="v-comp tagkey" hidden><b class="tk ok">In the prizes</b></span>
-      <span class="v-comp tagkey" hidden><b class="tk near">Volume to reach the prizes</b></span>
+      <span class="v-comp tagkey" hidden><b class="tk near" id="key-near">Volume to reach the prizes</b></span>
       <span class="v-comp tagkey" hidden><b class="tk need">Volume to qualify</b></span></div>
   </section>
 
@@ -923,10 +988,11 @@ const sorted = (t) => dayRows(period).filter(t.keep || (() => true)).sort((a, b)
 // ---------- render ----------
 function render() {
   if (!days) return;
-  $("comp-tab").hidden = !days.event;
+  $("comp-tab").hidden = !hubList().length;
   movePill($("views"), '[aria-pressed="true"]');
+  if (view === "hub") { if (!hubList().length) return setBoard("m"); return renderHub(); }
   if (view === "comp") {
-    if (!days.event) return setBoard("m"); // a #contest link with no contest set
+    if (!days.event) return hubTried ? openContest(null, false) : undefined; // a contest link that isn't on the list (once XO's list is in)
     renderComp();
     raceKick();
     return;
@@ -1152,21 +1218,26 @@ const BOARDS = {
 };
 const HASHES = { c: "#convictions", f: "#contest" };
 if (location.hash === "#competition") history.replaceState(null, "", location.pathname + location.search + HASHES.f); // the old address: links already posted keep working
-let board = location.hash === HASHES.c ? "c" : location.hash === HASHES.f ? "f" : "m", RAW = null;
-let view = board === "f" ? "comp" : "today";
+// #contest is the list of contests, #contest/<slug> one contest's board
+const slugOf = (h) => { const m = /^#contest\/([\w-]+)$/.exec(h); return m ? m[1] : null; };
+let compSlug = slugOf(location.hash);
+let board = location.hash === HASHES.c ? "c" : location.hash === HASHES.f || compSlug ? "f" : "m", RAW = null;
+let view = board === "f" ? (compSlug ? "comp" : "hub") : "today";
 function showView() {
   root.dataset.view = view;
   document.querySelectorAll(".v-today").forEach((el) => (el.hidden = view !== "today"));
   document.querySelectorAll(".v-comp").forEach((el) => (el.hidden = view !== "comp"));
+  document.querySelectorAll(".v-hub").forEach((el) => (el.hidden = view !== "hub"));
+  $("race").hidden = view === "hub";
 }
-if (view === "comp") showView(); // a #contest link shows the contest's blocks straight away, not the daily ones first
+if (view !== "today") showView(); // a contest link shows the contest's blocks straight away, not the daily ones first
 function boardData(dd) {
   const b = dd[board === "f" ? "m" : board] || { days: [], spark: {}, big: [] }; // the contest has its own blocks; the daily code keeps reading markets
-  return { updatedAt: dd.updatedAt, today: dd.today, users: dd.users, markets: dd.markets || {}, days: b.days, todaySpark: b.spark, big: b.big || [], open: b.open, event: dd.event || null, hidden: 0 };
+  return { updatedAt: dd.updatedAt, today: dd.today, users: dd.users, markets: dd.markets || {}, days: b.days, todaySpark: b.spark, big: b.big || [], open: b.open, event: pickEvent(dd), hidden: 0 };
 }
 function setBoard(b) {
   if (b === board || !BOARDS[b]) return;
-  board = b; view = b === "f" ? "comp" : "today"; compCache = null; race.played = false;
+  board = b; compSlug = null; view = b === "f" ? "hub" : "today"; compCache = null; race.played = false;
   $("wins-list").scrollTop = 0;
   showView();
   history.replaceState(null, "", location.pathname + location.search + (HASHES[b] || ""));
@@ -1183,16 +1254,136 @@ function setBoard(b) {
   raceKick();
   if (view === "comp") loadOfficial();
 }
-$("views").addEventListener("click", (e) => { const x = e.target.closest("[data-board]"); if (x) setBoard(x.dataset.board); });
+$("views").addEventListener("click", (e) => { const x = e.target.closest("[data-board]"); if (!x) return; if (x.dataset.board === "f" && board === "f") return openContest(null); setBoard(x.dataset.board); });
 for (const x of $("views").querySelectorAll("[data-board]")) x.setAttribute("aria-pressed", String(x.dataset.board === board)); // a #convictions or #competition link opens that board
+// ---------- the contests list ----------
+// XO's contests on markets and convictions, live, upcoming and ended (XO's own `hubSection`). The indexer keeps the list
+// (`contests`) and a board for each contest it has followed (`events`); the page also reads the list straight from XO.
+const SITE_PRODUCTS = ["markets", "convictions"];
+let XO_HUB = null, hubSec = null, hubTried = false;
+function hubList() {
+  if (!RAW) return [];
+  const list = XO_HUB || RAW.contests || (RAW.event ? [{ slug: RAW.event.slug, name: RAW.event.name, start: RAW.event.start, end: RAW.event.end, hubSection: secOf(RAW.event), ...(RAW.event.board ? RAW.event.board.detail : {}) }] : []);
+  return list.slice().sort((a, b) => (a.hubSection === "upcoming" ? a.start - b.start : b.end - a.end));
+}
+const secOf = (c) => { const t = Date.now(); return t < c.start ? "upcoming" : t >= c.end ? "ended" : "live"; };
+const hubOf = (c) => ({ slug: c.slug, name: c.name, hubSection: c.hubSection, featured: c.featured, objective: c.objective, scopeLabel: c.scopeLabel, scopePath: c.scopePath || [], products: c.products || [],
+  participantCount: c.participantCount, budgetCp: c.budgetCp, budgetUsdc: c.budgetUsdc, marketCount: c.marketCount, description: c.description, start: Date.parse(c.startAt), end: Date.parse(c.endAt), thumbs: (c.marketThumbnails || []).slice(0, 3) });
+async function loadHub() {
+  try {
+    const r = await fetch(XO_API + "/contests", { cache: "no-store" });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d || !Array.isArray(d.items)) return;
+    XO_HUB = d.items.filter((c) => (c.products || []).some((p) => SITE_PRODUCTS.includes(p)) && !c.cancelled).map(hubOf);
+  } catch (e) { /* the indexer's copy stays */ }
+  const first = !hubTried;
+  hubTried = true;
+  if (!RAW) return;
+  if (view === "hub") render();
+  else if (view === "comp" && first && !days.event) { days = boardData(RAW); render(); raceKick(); loadOfficial(); } // a link to a contest only XO's list knows
+}
+loadHub();
+setInterval(loadHub, 6e4);
+// the contest the page is on: the indexer's board for it, or a bare one from the list (the board then comes from XO alone)
+function pickEvent(dd) {
+  if (!compSlug) return null;
+  if (dd.events && dd.events[compSlug]) return dd.events[compSlug];
+  if (dd.event && dd.event.slug === compSlug) return dd.event;
+  const c = (XO_HUB || dd.contests || []).find((x) => x.slug === compSlug);
+  return c ? { slug: c.slug, url: null, name: c.name, start: c.start, end: c.end, spark: {}, matches: [], board: null } : null;
+}
+const SCOPE_EMOJI = { Football: "⚽", BTC: "₿", Esports: "🎮", Basketball: "🏀", Tennis: "🎾" };
+const scopeEmoji = (c) => { const p = (c && c.scopePath) || []; for (let i = p.length - 1; i >= 0; i--) if (SCOPE_EMOJI[p[i]]) return SCOPE_EMOJI[p[i]]; return "🏆"; };
+const scopeWords = (p) => (p || []).map((x) => (x === x.toUpperCase() && x.length > 3 ? x[0] + x.slice(1).toLowerCase() : x)); // SPORTS -> Sports, BTC stays
+const objWord = (o) => (o === "pnl" ? "PnL" : "volume");
+const durText = (ms) => { const d = Math.round(ms / 864e5); return d >= 1 ? `${d} day${d > 1 ? "s" : ""}` : `${Math.max(1, Math.round(ms / 36e5))} hours`; };
+function openContest(slug, push = true) {
+  compSlug = slug; view = slug ? "comp" : "hub"; OFF = null; compCache = null; lastPhase = null; compShown = 25; race.played = false;
+  if (board !== "f") { board = "f"; for (const x of $("views").querySelectorAll("[data-board]")) x.setAttribute("aria-pressed", String(x.dataset.board === "f")); }
+  const h = slug ? `#contest/${slug}` : "#contest";
+  if (location.hash !== h) history[push ? "pushState" : "replaceState"](null, "", location.pathname + location.search + h);
+  showView();
+  if (!RAW) return;
+  days = boardData(RAW);
+  render();
+  raceKick();
+  if (slug) loadOfficial();
+  window.scrollTo({ top: 0, behavior: noMotion() ? "auto" : "smooth" });
+}
+window.addEventListener("popstate", () => {
+  const h = location.hash, slug = slugOf(h);
+  if (slug || h === "#contest") return openContest(slug, false);
+  setBoard(h === HASHES.c ? "c" : "m");
+});
+function renderHub() {
+  const list = hubList(), t = Date.now();
+  const by = { live: [], upcoming: [], ended: [] };
+  for (const c of list) (by[c.hubSection] || by[secOf(c)]).push(c);
+  if (!hubSec) hubSec = by.live.length ? "live" : by.upcoming.length ? "upcoming" : "ended";
+  $("h-chip").textContent = by.live.length ? `${by.live.length} live now` : by.upcoming.length ? `${by.upcoming.length} coming up` : "None live right now";
+  $("h-chip").className = "chip " + (by.live.length ? "up" : "");
+  for (const b of $("h-tabs").querySelectorAll(".tab")) {
+    const n = by[b.dataset.sec].length;
+    b.setAttribute("aria-selected", String(b.dataset.sec === hubSec));
+    b.textContent = { live: "Live", upcoming: "Upcoming", ended: "Ended" }[b.dataset.sec] + (n ? ` ${n}` : "");
+  }
+  movePill($("h-tabs"), '.tab[aria-selected="true"]');
+  $("h-n").textContent = list.length.toLocaleString("en-US");
+  $("h-usdc").textContent = brief(list.reduce((a, c) => a + (c.budgetUsdc || 0), 0)) + " USDC";
+  $("h-traders").textContent = list.reduce((a, c) => a + (c.participantCount || 0), 0).toLocaleString("en-US");
+  // the contest in the spotlight: the live one ending soonest, else the next to start, else the last to finish
+  const f = by.live.slice().sort((a, b) => a.end - b.end)[0] || by.upcoming[0] || by.ended[0];
+  $("h-feat").hidden = !f;
+  if (f) {
+    const fs = f.hubSection || secOf(f);
+    $("h-feat").innerHTML = `<div class="hmeta">${fs === "live" ? `<span class="live">Live</span> · ends ${whenLeft(f.end)}` : fs === "upcoming" ? `Starts ${f.start - t < 864e5 ? whenLeft(f.start) : dayUTC(f.start)}` : `<b>Final</b> · Ended ${dayUTC(f.end)}`}</div>
+      <h2>${scopeEmoji(f)} ${esc(f.name)}</h2>
+      <div class="pool">Prize pool of ${f.budgetCp != null ? `<span class="cp">${f.budgetCp.toLocaleString("en-US")} CP</span>` : ""}${f.budgetCp != null && f.budgetUsdc != null ? " and " : ""}${f.budgetUsdc != null ? `<span class="usdc">${f.budgetUsdc.toLocaleString("en-US")} USDC</span>` : ""}</div>
+      ${f.description ? `<p>${esc(f.description)}</p>` : ""}
+      <div class="fstats">${[`${(f.participantCount || 0).toLocaleString("en-US")} traders`, `Ranked by ${objWord(f.objective)}`, f.marketCount ? `${f.marketCount.toLocaleString("en-US")} markets` : ""].filter(Boolean).join(" · ")}</div>
+      <a class="c-btn hrow-go" href="#contest/${esc(f.slug)}" data-slug="${esc(f.slug)}">${fs === "ended" ? "See the final standings" : fs === "live" ? "Open the live board" : "See the contest"}</a>`;
+  }
+  const rows = by[hubSec];
+  const when = (c) => hubSec === "live" ? `<span class="live">Live</span> · ends ${whenLeft(c.end)}`
+    : hubSec === "upcoming" ? `Starts ${c.start - t < 864e5 ? whenLeft(c.start) : dayUTC(c.start)}`
+    : `<b>Final</b> · Ended ${dayUTC(c.end)}`;
+  const thumbs = (c) => {
+    const p = c.scopePath || [];
+    if (p[0] === "PULSE") return `<span class="btc">₿</span>`;
+    const pics = (c.thumbs || []).slice(0, 2).map((u) => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`);
+    if (!pics.length) return `<span class="ic">${scopeEmoji(c)}</span>`;
+    if (c.marketCount > 2) pics.push(`<span>+${c.marketCount - 2}</span>`);
+    return pics.join("");
+  };
+  const sub = (c) => [`Ranked by ${objWord(c.objective)}`, ...scopeWords(c.scopePath)].join(" · ");
+  $("h-list").innerHTML = rows.length ? rows.map((c) => `<a class="hrow" href="#contest/${esc(c.slug)}" data-slug="${esc(c.slug)}">
+      <span class="hthumbs">${thumbs(c)}</span>
+      <span style="min-width:0"><span class="hmeta">${when(c)}</span><span class="hname">${esc(c.name)}</span><span class="hsub">${esc(sub(c))}</span></span>
+      <span class="hcol"><small>Prize pool</small>${c.budgetCp != null ? amt("cp", c.budgetCp.toLocaleString("en-US") + " CP") : ""}${c.budgetUsdc != null ? amt("usdc", c.budgetUsdc.toLocaleString("en-US") + " USDC") : ""}</span>
+      <span class="hcol"><small>Traders</small><b class="n num">${(c.participantCount || 0).toLocaleString("en-US")}</b></span>
+      <span class="hgo" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></a>`).join("")
+    : `<div class="empty"><b>No ${hubSec} contests</b>${hubSec === "ended" ? "Finished contests show up here." : "New contests appear here when XO opens them."}${hubSec !== "ended" && by.ended.length ? `<div style="margin-top:14px"><button class="btn" data-go-sec="ended">See past results</button></div>` : ""}</div>`;
+}
+$("h-tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-sec]"); if (b) { hubSec = b.dataset.sec; renderHub(); } });
+document.addEventListener("click", (e) => {
+  const row = e.target.closest(".hrow[data-slug], .hrow-go[data-slug]");
+  if (row && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return openContest(row.dataset.slug); }
+  const go = e.target.closest("[data-go-sec]");
+  if (go) { hubSec = go.dataset.goSec; renderHub(); }
+  if (e.target.closest("#c-back")) { e.preventDefault(); openContest(null); }
+});
+
 // ---------- contest view ----------
 // XO's official board for the contest set in config.json. The page reads it straight from XO once a minute; the indexer
 // keeps a copy (`event.board`, shown until XO answers and kept if XO stops serving it) and the score history for the race.
 let OFF = null, compCache = null, lastPhase = null, compShown = 25;
 const OFF_API = (slug) => XO_API + "/contests/" + encodeURIComponent(slug);
 const raceComp = () => view === "comp" && !!(days && days.event);
+const compObj = () => offDetail().objective || "volume"; // what XO ranks the open contest by: "volume" or "pnl"
+const compNoun = () => { const p = offDetail().products || ["markets", "convictions"]; return p.includes("markets") && p.includes("convictions") ? "markets and convictions" : p.includes("convictions") ? "convictions" : "markets"; };
 const TODAY_RACE = "Today's race";
-const raceMoney = (v) => money(v, !raceComp()); // volume only goes up: no plus sign
+const raceMoney = (v) => money(v, !raceComp() || compObj() === "pnl"); // volume only goes up: no plus sign
 const fmtUTC = (t) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).replace(",", "");
 function leftText(ms) {
   ms = Math.max(0, ms);
@@ -1201,7 +1392,7 @@ function leftText(ms) {
 }
 const whenLeft = (t) => "in " + leftText(t - Date.now()).replace(/ \d+s$/, "");
 const compPhase = () => { const ev = days.event, t = Date.now(); return t < ev.start ? "before" : t >= ev.end ? "after" : "live"; };
-const offDetail = () => (OFF && OFF.detail) || (days.event.board && days.event.board.detail) || {};
+const offDetail = () => (OFF && OFF.detail) || (days.event.board && days.event.board.detail) || (hubList().find((c) => c.slug === days.event.slug) || {});
 async function loadOfficial() {
   const ev = days && days.event;
   if (!ev || !ev.slug || view !== "comp") return;
@@ -1214,6 +1405,7 @@ async function loadOfficial() {
       if (!d.items || !d.items.length) break;
       items.push(...d.items);
     }
+    if (!days.event || days.event.slug !== ev.slug) return; // the visitor moved on to another contest meanwhile
     const kept = ev.board && ev.board.items && ev.board.items.length ? ev.board.items : null;
     OFF = { detail, items: items.length || !kept ? items : kept, updatedAt: Date.parse(first.updatedAt) || Date.now() };
     compCache = null;
@@ -1221,15 +1413,11 @@ async function loadOfficial() {
   } catch (e) { /* keep what we had; the table says when there is nothing yet */ }
 }
 setInterval(loadOfficial, 6e4);
-// PnL on the contest's markets inside the window, worked out by the indexer from each trader's own trades (days.event.pnl).
-// A private profile shows no trades, so it gets XO's own figure, unless that is 0: XO answers 0 for many who did trade.
-const hasOwnPnl = (it) => days.event.pnl != null && days.event.pnl[it.username] != null;
-const pnlFor = (it) => hasOwnPnl(it) ? Number(days.event.pnl[it.username]) : it.pnlUsdc ? Number(it.pnlUsdc) : null;
 function offRows() {
   const items = OFF ? OFF.items : (days.event.board && days.event.board.items) || [];
   return items.map((it) => {
     const meta = days.users[it.username] || [];
-    return { u: it.username, a: it.profilePictureUrl || meta[0] || "", v: meta[1] || 0, c: meta[2] || "", vol: Number(it.score ?? it.volumeUsdc ?? 0), pnl: pnlFor(it), pnlXO: !hasOwnPnl(it), qualified: !!it.qualified, rank: it.rank };
+    return { u: it.username, a: it.profilePictureUrl || meta[0] || "", v: meta[1] || 0, c: meta[2] || "", vol: Number(it.score ?? it.volumeUsdc ?? 0), volume: Number(it.volumeUsdc ?? it.score ?? 0), qualified: !!it.qualified, rank: it.rank };
   });
 }
 // CP and USDC written the way XO's contest page does: the coin, then the amount
@@ -1243,17 +1431,17 @@ const brief = (n) => (n >= 1000 ? +(n / 1000).toPrecision(2) + "K" : String(n));
 function offStatus(u) {
   const all = offRows(), r = all.find((x) => x.u.toLowerCase() === u.toLowerCase());
   if (!r) return null;
-  if (!r.qualified) return compPhase() === "after" ? null : { tone: "need", text: money(Math.max(0, (offDetail().minQualifyingVolumeUsdc || 0) - r.vol), false) };
+  if (!r.qualified) return compPhase() === "after" ? null : { tone: "need", text: money(Math.max(0, (offDetail().minQualifyingVolumeUsdc || 0) - r.volume), false) };
   const paid = paidPlaces();
   if (r.rank <= paid) return { tone: "ok", text: `#${r.rank}` };
   const last = all.find((x) => x.qualified && x.rank === paid);
-  return { tone: "near", text: last ? money(Math.max(0, last.vol - r.vol), false) : `#${r.rank}` };
+  return { tone: "near", text: last ? money(Math.max(0, last.vol - r.vol), compObj() === "pnl") : `#${r.rank}` };
 }
 // each trader's line over the contest, ending on XO's live score so the label matches the table (the data file lags it by minutes)
 function compRaceRows() {
   if (compCache) return compCache;
   const sp = days.event.spark || {}, len = (Object.values(sp)[0] || [0, 0]).length;
-  return (compCache = offRows().filter((r) => r.vol > 0).map((r) => {
+  return (compCache = offRows().filter((r) => r.vol !== 0).map((r) => {
     const spark = (sp[r.u] || new Array(len).fill(0)).slice();
     spark[spark.length - 1] = r.vol;
     return { ...r, spark };
@@ -1294,18 +1482,20 @@ function renderComp() {
   lastPhase = ph;
   for (const el of document.querySelectorAll(".race-box.sk-box")) el.classList.remove("sk-box");
   const paid = paidPlaces(), minVol = det.minQualifyingVolumeUsdc, minFill = det.minTradeUsdc;
-  const range = `${fmtUTC(ev.start)} – ${fmtUTC(ev.end)}`, scope = det.scopeLabel || "Contest", noun = scope.toLowerCase();
+  const range = `${fmtUTC(ev.start)} – ${fmtUTC(ev.end)}`, scope = det.scopePath && det.scopePath.length ? det.scopeLabel : "Contest", noun = det.scopePath && det.scopePath.length ? scope.toLowerCase() : "the contest's";
+  const obj = compObj(), what = compNoun(), emo = scopeEmoji(det), pnlC = obj === "pnl", ranked_by = pnlC ? "PnL" : "trading volume", fmt = (v) => money(v, pnlC);
   const off = offRows(), ranked = off.filter((r) => r.qualified), waiting = off.filter((r) => !r.qualified);
-  $("c-scope").textContent = `⚽ ${scope}`;
+  $("c-scope").textContent = `${emo} ${scope}`;
   $("c-phase").textContent = { before: "Starts soon", live: "Live", after: "Final" }[ph];
   $("c-phase").className = "chip " + (ph === "after" ? "down" : "up");
-  $("c-title").innerHTML = '<span class="h-emoji" aria-hidden="true">⚽</span>' + esc(ev.name).replace(/(\S+)$/, "<em>$1</em>");
+  $("c-title").innerHTML = `<span class="h-emoji" aria-hidden="true">${emo}</span>` + esc(ev.name).replace(/(\S+)$/, "<em>$1</em>");
   $("c-lede").textContent = ph === "before"
-    ? `${Math.round((ev.end - ev.start) / 864e5)} days of ${noun} markets and convictions on XO, ranked by trading volume. It starts ${whenLeft(ev.start)}: the leaderboard opens here with the first counted trades.`
-    : ph === "live" ? `XO's official board, live: traders who joined the contest, ranked by their volume on ${noun} markets and convictions since joining.${paid ? ` The top ${paid} win prizes.` : ""}`
+    ? `${durText(ev.end - ev.start)} of ${noun} ${what} on XO, ranked by ${ranked_by}. It starts ${whenLeft(ev.start)}: the leaderboard opens here with the first counted trades.`
+    : ph === "live" ? `XO's official board, live: traders who joined the contest, ranked by their ${pnlC ? "PnL" : "volume"} on ${noun} ${what} since joining.${paid ? ` The top ${paid} win prizes.` : ""}`
     : "The contest is over. These are the final standings; XO Market confirms the winners and the prizes.";
-  $("c-dates").textContent = `${dayUTC(ev.start)} – ${dayUTC(ev.end)}`;
-  const joinUrl = (ev.url || "https://beta.xo.market/contests") + "?r=andriy_shkinder";
+  const hmU = (t) => new Date(t).toISOString().slice(11, 16);
+  $("c-dates").textContent = dayUTC(ev.start) === dayUTC(ev.end) ? `${dayUTC(ev.start)}, ${hmU(ev.start)}–${hmU(ev.end)}` : `${dayUTC(ev.start)} – ${dayUTC(ev.end)}`;
+  const joinUrl = (ev.url ? ev.url.replace("://beta.xo.market/", "://app.xo.market/") : `https://app.xo.market/contests/${ev.slug}`) + "?r=andriy_shkinder";
   $("c-join").href = $("c-nudge-join").href = joinUrl;
   $("c-prizes").innerHTML = det.budgetUsdc != null ? `${amt("usdc", brief(det.budgetUsdc) + " USDC")} + ${amt("cp", brief(det.budgetCp) + " CP")}` : "–";
   $("c-meter-box").hidden = ph === "before";
@@ -1314,28 +1504,31 @@ function renderComp() {
   renderMatches();
   $("c-traders").textContent = det.participantCount != null ? det.participantCount.toLocaleString("en-US") : "–";
   $("c-ranked").textContent = ranked.length.toLocaleString("en-US");
-  $("c-volume").textContent = money(off.reduce((sum, r) => sum + r.vol, 0), false);
+  $("c-volume").textContent = money(off.reduce((sum, r) => sum + r.volume, 0), false);
+  $("c-nudge-noun").textContent = noun === "the contest's" ? "these markets" : noun;
+  $("key-near").textContent = pnlC ? "PnL to reach the prizes" : "Volume to reach the prizes";
   $("c-totals-title").textContent = ph === "after" ? "Final totals" : "Contest so far";
   $("c-totals-note").textContent = ph === "live" ? "XO's official board · live" : "";
   const rules = [
     ["Entry", `Free${det.eligibility && det.eligibility.requireX ? " · X account required" : ""}`],
-    ["Ranked by", "Trading volume"],
-    ["Counts", det.marketCount ? `${det.marketCount} ${noun} markets and convictions` : `${scope} markets and convictions`],
+    ["Ranked by", pnlC ? "PnL" : "Trading volume"],
+    ["Counts", det.marketCount ? `${det.marketCount} ${noun === "the contest's" ? "" : noun + " "}${what}` : `The contest's ${what}`],
+    ...(det.minEligibleExecutionPrice != null || det.maxEligibleExecutionPrice != null ? [["Prices counted", `${Math.round((det.minEligibleExecutionPrice ?? 0) * 100)}¢ – ${Math.round((det.maxEligibleExecutionPrice ?? 1) * 100)}¢`]] : []),
     ["To qualify", minVol != null ? `${minVol} USDC volume` : "–"],
     ["Minimum trade", minFill != null ? `${minFill} USDC` : "–"],
-    ["Cap per market", det.maxVolumePerMarketUsdc != null ? `${det.maxVolumePerMarketUsdc.toLocaleString("en-US")} USDC` : "None"],
+    ...(det.maxVolumePerMarketUsdc != null ? [["Cap per market", `${det.maxVolumePerMarketUsdc.toLocaleString("en-US")} USDC`]] : []),
   ];
   $("c-rules-grid").innerHTML = rules.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("");
   $("c-how").innerHTML = [
-    `Only ${noun} markets and convictions traded between ${range} UTC count.`,
+    `Only ${noun} ${what} traded between ${range} UTC count.`,
     "This is XO's official contest board: only traders who pressed Join, scored by XO on their trades after joining.",
     minFill != null ? `Trades under ${minFill} USDC don't count, and neither do parlay stakes.` : "Parlay stakes don't count.",
     `${paid ? `The top ${paid} win prizes, paid by XO. ` : ""}Scores are final at the end time.`,
   ].map((x) => `<li>${esc(x)}</li>`).join("");
   $("c-upd").textContent = OFF ? `Updated ${hm(OFF.updatedAt)}` : "";
-  $("race").hidden = ph === "before"; // no lines before the start
+  $("race").hidden = ph === "before" || !Object.keys(ev.spark || {}).length; // no lines before the start, or for a contest followed only after its end
   $("race-title").textContent = ph === "after" ? "How the contest was won" : "Contest race";
-  $("race-sub").textContent = "Each trader's counted volume since the start, from XO's board, and where each one stands on it. Drag across the chart to rewind.";
+  $("race-sub").textContent = `Each trader's counted ${pnlC ? "PnL" : "volume"} since the start, from XO's board, and where each one stands on it. Drag across the chart to rewind.`;
   tickComp();
 
   // top three: the leaders while it runs, the winners once it's over, with what they would win
@@ -1347,7 +1540,7 @@ function renderComp() {
     ? `<div class="card pod-empty">Nobody has qualified yet: it takes ${minVol ?? ""} USDC of volume after joining.</div>`
     : top3.map((r, i) => `<div class="card pod p${i + 1}">
         <div class="top"><span class="place">${i + 1}</span>${avatar(r, "md")}<span class="name"><span>${esc(r.u)}</span>${r.v ? VER : ""}</span></div>
-        <div class="pnl num">${money(r.vol, false)}</div>
+        <div class="pnl num${pnlC ? " " + cls(r.vol) : ""}">${fmt(r.vol)}</div>
         <div class="sub"><span><b class="num">${prizeFor(r.rank)}</b></span></div>
       </div>`).join("");
 
@@ -1364,17 +1557,17 @@ function renderComp() {
   const place = (r) => (r.qualified ? (r.rank <= 3 ? `<span class="place p${r.rank}">${r.rank}</span>` : `<span class="n num">${r.rank}</span>`) : `<span class="n num muted">–</span>`);
   const tag = (tone, text) => `<b class="tk ${tone}">${text}</b>`;
   const status = (r) => r.qualified ? prizeFor(r.rank) || tag("near", "outside the prizes")
-    : ph === "after" ? tag("out", "didn't qualify") : tag("need", `${money(Math.max(0, (minVol || 0) - r.vol), false)} more to qualify`);
+    : ph === "after" ? tag("out", "didn't qualify") : tag("need", `${money(Math.max(0, (minVol || 0) - r.volume), false)} more to qualify`);
   const name = (r) => `<span style="overflow:hidden;text-overflow:ellipsis">${esc(r.u)}</span>${r.v ? VER : ""}`;
   $("c-table").innerHTML = `<div class="tscroll"><table>
-      <thead><tr><th>#</th><th>Trader</th><th>Counted volume</th><th>Prize</th></tr></thead>
+      <thead><tr><th>#</th><th>Trader</th><th>${pnlC ? "PnL" : "Counted volume"}</th><th>Prize</th></tr></thead>
       <tbody>${list.map((r) => `<tr class="off">
         <td><span class="rk">${place(r)}</span></td>
         <td><span class="trader">${avatar(r)}<span style="min-width:0"><span class="nm" style="display:flex;align-items:center;gap:4px">${name(r)}</span></span></span></td>
-        <td class="main num"><span class="mainv">${money(r.vol, false)}</span></td>
+        <td class="main num"><span class="mainv${pnlC ? " " + cls(r.vol) : ""}">${fmt(r.vol)}</span></td>
         <td class="num">${status(r)}</td></tr>`).join("")}</tbody></table></div>
     <div class="mlist">${list.map((r) => `<div class="mrow off">
-        <div class="mtop"><span class="rk">${place(r)}</span>${avatar(r)}<span class="nm">${name(r)}</span><span class="mmain num"><span class="mainv">${money(r.vol, false)}</span></span></div>
+        <div class="mtop"><span class="rk">${place(r)}</span>${avatar(r)}<span class="nm">${name(r)}</span><span class="mmain num"><span class="mainv${pnlC ? " " + cls(r.vol) : ""}">${fmt(r.vol)}</span></span></div>
         <div class="mstats num"><span>${status(r)}</span></div>
       </div>`).join("")}</div>
     ${all.length > compShown ? `<div class="more"><button class="btn" id="c-more">Show all ${all.length}</button></div>` : ""}`;
@@ -1694,7 +1887,7 @@ function cardBase() {
   if (contest) { // the contest's name beside the site's: Maco Board | ⚽ Hat-trick Hunters
     const x = 156 + c.measureText("Maco Board").width + 16;
     c.fillStyle = ink3; c.font = `500 30px ${F}`; c.fillText("|", x, 113);
-    c.fillStyle = ink; c.font = `700 30px ${F}`; c.fillText(`⚽ ${ev.name}`, x + 22, 113);
+    c.fillStyle = ink; c.font = `700 30px ${F}`; c.fillText(`${scopeEmoji(offDetail())} ${ev.name}`, x + 22, 113);
   }
   c.textAlign = "right"; c.textBaseline = "alphabetic";
   c.font = `600 20px ${F}`; c.fillStyle = ink2; c.fillText(contest ? `${dayUTC(ev.start)} – ${dayUTC(ev.end)}` : `XO ${BOARDS[board].word} · ${dayUTC(Date.parse(days.today + "T12:00:00Z"))}`, W - 92, 120);
