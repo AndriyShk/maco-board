@@ -363,6 +363,73 @@ for (const k of ["m", "c"]) {
   for (const x of out[k].days) for (const r of x.rows) { names.add(r[0]); marketsShown.add(r[7]); }
   for (const b of out[k].big) { names.add(b[0]); marketsShown.add(b[1]); }
 }
+// ---------- each contestant's PnL on the contest's markets, inside the contest window ----------
+// XO's board has a pnlUsdc, but on a volume contest it is 0 for many traders who did make or lose money, so it is
+// worked out here instead, the way XO's non-zero figures are (checked to the cent): every sale or payout made inside
+// the window on a market in the contest's scope counts shares × price minus their cost at the average entry price,
+// with buys from before the window in that average. Fees aren't taken off; positions still open don't count.
+// Private profiles show no trades, so they get null and the page falls back on XO's own figure.
+// state.contestPnl: { slug, cats: { marketId: [inScope 0/1, createdAt ms] }, users: { username: { at, p } } }
+const CPNL_EVERY = 6 * 36e5, CPNL_BUDGET = 5 * 6e4;
+async function contestPnl() {
+  const k = state.contest;
+  if (!k || !k.items || !k.items.length || now < k.start) return;
+  const scope = (k.detail && k.detail.scopePath) || [], products = (k.detail && k.detail.products) || ["markets"];
+  if (!scope.length) return;
+  if (!state.contestPnl || state.contestPnl.slug !== cfg.contest.slug) state.contestPnl = { slug: cfg.contest.slug, cats: {}, users: {} };
+  const cp = state.contestPnl, t0 = Date.now();
+  const due = (x) => !x || (x.at < k.end + 36e5 && now - x.at > CPNL_EVERY); // once read after the end it stays
+  const todo = k.items.map((it) => it.username).filter((u) => due(cp.users[u])).sort((a, b) => ((cp.users[a] || {}).at || 0) - ((cp.users[b] || {}).at || 0));
+  const cat = async (id) => {
+    if (!cp.cats[id]) {
+      const m = await getJSON(`${API}/markets/${id}`), names = ((m && (m.data || m).categoryPath) || []).map((c) => c.name);
+      cp.cats[id] = [scope.every((s, i) => names[i] === s) ? 1 : 0, Date.parse((m && (m.data || m).createdAt) || "") || 0];
+    }
+    return cp.cats[id];
+  };
+  for (const u of todo) {
+    if (Date.now() - t0 > CPNL_BUDGET) { console.log(`contest PnL: ${todo.length - todo.indexOf(u)} traders left for the next run`); break; }
+    const prof = await getJSON(`${API}/profiles/${encodeURIComponent(u)}`);
+    if (!prof || prof.isPrivate) { cp.users[u] = { at: now, p: null }; continue; }
+    const rows = [];
+    for (const sc of ["", ...(products.includes("convictions") ? ["&marketScope=onlyConviction"] : [])]) {
+      let floor = k.start, floored = false; // read back to the window's start, then on to the oldest contest market traded in it
+      for (let page = 1; page <= 2000; page++) {
+        const d = await getJSON(`${API}/profiles/${encodeURIComponent(u)}/activities?take=100&page=${page}${sc}`);
+        const got = (d && d.data) || [];
+        rows.push(...got);
+        if (!got.length || page >= ((d.meta && d.meta.pageCount) || 0)) break;
+        const oldest = Date.parse(got[got.length - 1].date);
+        if (oldest < k.start && !floored) {
+          floored = true;
+          for (const r of rows) {
+            const at = Date.parse(r.date);
+            if (at >= k.start && at < k.end) { const c = await cat(r.marketId); if (c[0] && c[1]) floor = Math.min(floor, c[1]); }
+          }
+        }
+        if (oldest < floor) break;
+      }
+    }
+    const pos = new Map();
+    let p = 0;
+    for (const r of rows.reverse().sort((a, b) => Date.parse(a.date) - Date.parse(b.date))) { // oldest first; ties keep feed order
+      const at = Date.parse(r.date);
+      if (at >= k.end) break;
+      const m = /^(Bought|Sold|Redeemed) ([\d.]+) (.+) shares @ \$([\d.]+)/.exec(r.description || "");
+      if (!m || !(await cat(r.marketId))[0]) continue;
+      const key = r.marketId + "|" + m[3], sh = Number(m[2]), q = pos.get(key) || [0, 0];
+      if (m[1] === "Bought") { q[0] += sh; q[1] += Number(r.volumeInUSD || 0); }
+      else {
+        const take = Math.min(sh, q[0]), cost = q[0] > 0 ? (q[1] / q[0]) * take : 0;
+        if (at >= k.start) p += sh * Number(m[4]) - cost;
+        q[0] -= take; q[1] -= cost;
+      }
+      pos.set(key, q);
+    }
+    cp.users[u] = { at: now, p: r2(p) };
+  }
+}
+
 // ---------- XO's contest board ----------
 // Only traders who joined the contest, scored by XO. XO keeps no history, so every run records each trader's score when
 // it changed; the race chart is drawn from that record. state.official: username -> [[unixSeconds, score], ...]
@@ -423,13 +490,15 @@ if (cfg.contest && cfg.contest.slug) {
     const keep = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
     state.contest = {
       name: detail.name, start, end, spark, sparkTo: to, updatedAt: now, matches,
-      detail: keep(detail, ["scopeLabel", "marketCount", "budgetCp", "budgetUsdc", "participantCount", "prizeBands", "minQualifyingVolumeUsdc", "minTradeUsdc", "maxVolumePerMarketUsdc", "eligibility"]),
+      detail: keep(detail, ["scopeLabel", "marketCount", "budgetCp", "budgetUsdc", "participantCount", "prizeBands", "minQualifyingVolumeUsdc", "minTradeUsdc", "maxVolumePerMarketUsdc", "eligibility", "scopePath", "products"]),
       items: items.length || !state.contest ? items.map((it) => keep(it, ["username", "profilePictureUrl", "pnlUsdc", "score", "volumeUsdc", "qualified", "rank"])) : state.contest.items,
     };
   } catch (e) { console.log("contest board skipped:", e.message); }
+  try { await contestPnl(); } catch (e) { if (e instanceof Abort) throw e; console.log("contest PnL skipped:", e.message); }
   if (state.contest) {
-    const k = state.contest;
-    out.event = { slug: cfg.contest.slug, url: cfg.contest.url || null, name: k.name, start: k.start, end: k.end, spark: k.spark, sparkTo: k.sparkTo, matches: k.matches || [], board: { updatedAt: k.updatedAt, detail: k.detail, items: k.items } };
+    const k = state.contest, cp = state.contestPnl && state.contestPnl.slug === cfg.contest.slug ? state.contestPnl : null;
+    out.event = { slug: cfg.contest.slug, url: cfg.contest.url || null, name: k.name, start: k.start, end: k.end, spark: k.spark, sparkTo: k.sparkTo, matches: k.matches || [], board: { updatedAt: k.updatedAt, detail: k.detail, items: k.items },
+      pnl: cp ? Object.fromEntries(Object.entries(cp.users).map(([u, x]) => [u, x.p])) : null };
     for (const it of k.items) names.add(it.username);
   }
 }

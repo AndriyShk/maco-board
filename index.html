@@ -1221,11 +1221,16 @@ async function loadOfficial() {
   } catch (e) { /* keep what we had; the table says when there is nothing yet */ }
 }
 setInterval(loadOfficial, 6e4);
+// PnL on the contest's markets inside the window, worked out by the indexer from each trader's own trades (days.event.pnl).
+// A private profile shows no trades, so it gets XO's own figure, unless that is 0: XO answers 0 for many who did trade.
+const hasOwnPnl = (it) => days.event.pnl != null && days.event.pnl[it.username] != null;
+const pnlFor = (it) => hasOwnPnl(it) ? Number(days.event.pnl[it.username]) : it.pnlUsdc ? Number(it.pnlUsdc) : null;
+const PNL_TIP = "Profit or loss locked in on the contest's markets during the contest: sales and payouts against the average entry price, before fees. Positions still open don't count.";
 function offRows() {
   const items = OFF ? OFF.items : (days.event.board && days.event.board.items) || [];
   return items.map((it) => {
     const meta = days.users[it.username] || [];
-    return { u: it.username, a: it.profilePictureUrl || meta[0] || "", v: meta[1] || 0, c: meta[2] || "", vol: Number(it.score ?? it.volumeUsdc ?? 0), pnl: it.pnlUsdc == null ? null : Number(it.pnlUsdc), qualified: !!it.qualified, rank: it.rank };
+    return { u: it.username, a: it.profilePictureUrl || meta[0] || "", v: meta[1] || 0, c: meta[2] || "", vol: Number(it.score ?? it.volumeUsdc ?? 0), pnl: pnlFor(it), pnlXO: !hasOwnPnl(it), qualified: !!it.qualified, rank: it.rank };
   });
 }
 // CP and USDC written the way XO's contest page does: the coin, then the amount
@@ -1338,8 +1343,8 @@ function renderComp() {
   $("c-pod-title").textContent = ph === "after" ? "Winners" : "Top 3 so far";
   $("c-pod-note").textContent = ph === "after" ? `${dayUTC(ev.start)} – ${dayUTC(ev.end)}` : ph === "live" ? "official · live" : "";
   $("c-podium").previousElementSibling.hidden = $("c-podium").hidden = ph === "before";
-  // XO fills in PnL only on contests ranked by it; a volume contest answers 0 for everyone, so the column stays out until it says otherwise
-  const showPnl = [...ranked, ...waiting].some((r) => r.pnl);
+  // the PnL column shows once there is a figure for anyone (see pnlFor)
+  const showPnl = [...ranked, ...waiting].some((r) => r.pnl != null);
   const top3 = ranked.slice(0, 3);
   $("c-podium").innerHTML = ph === "before" ? "" : !top3.length
     ? `<div class="card pod-empty">Nobody has qualified yet: it takes ${minVol ?? ""} USDC of volume after joining.</div>`
@@ -1363,10 +1368,11 @@ function renderComp() {
   const tag = (tone, text) => `<b class="tk ${tone}">${text}</b>`;
   const status = (r) => r.qualified ? prizeFor(r.rank) || tag("near", "outside the prizes")
     : ph === "after" ? tag("out", "didn't qualify") : tag("need", `${money(Math.max(0, (minVol || 0) - r.vol), false)} more to qualify`);
-  const pnlOf = (r) => (r.pnl == null ? "–" : `<span class="${cls(r.pnl)}">${money(r.pnl)}</span>`);
+  const pnlOf = (r) => (r.pnl == null ? `<span class="muted" title="Private profile: its trades aren't public">–</span>`
+    : `<span class="${cls(r.pnl)}"${r.pnlXO ? ' title="Private profile: XO\'s own figure"' : ""}>${money(r.pnl)}</span>`);
   const name = (r) => `<span style="overflow:hidden;text-overflow:ellipsis">${esc(r.u)}</span>${r.v ? VER : ""}`;
   $("c-table").innerHTML = `<div class="tscroll"><table>
-      <thead><tr><th>#</th><th>Trader</th><th>Counted volume</th>${showPnl ? "<th>PnL</th>" : ""}<th>Prize</th></tr></thead>
+      <thead><tr><th>#</th><th>Trader</th><th>Counted volume</th>${showPnl ? `<th title="${PNL_TIP}">Contest PnL</th>` : ""}<th>Prize</th></tr></thead>
       <tbody>${list.map((r) => `<tr class="off">
         <td><span class="rk">${place(r)}</span></td>
         <td><span class="trader">${avatar(r)}<span style="min-width:0"><span class="nm" style="display:flex;align-items:center;gap:4px">${name(r)}</span></span></span></td>
@@ -1375,7 +1381,7 @@ function renderComp() {
         <td class="num">${status(r)}</td></tr>`).join("")}</tbody></table></div>
     <div class="mlist">${list.map((r) => `<div class="mrow off">
         <div class="mtop"><span class="rk">${place(r)}</span>${avatar(r)}<span class="nm">${name(r)}</span><span class="mmain num"><span class="mainv">${money(r.vol, false)}</span></span></div>
-        <div class="mstats num">${showPnl ? `<span><i>PnL</i>${pnlOf(r)}</span>` : ""}<span>${status(r)}</span></div>
+        <div class="mstats num">${showPnl ? `<span title="${PNL_TIP}"><i>Contest PnL</i>${pnlOf(r)}</span>` : ""}<span>${status(r)}</span></div>
       </div>`).join("")}</div>
     ${all.length > compShown ? `<div class="more"><button class="btn" id="c-more">Show all ${all.length}</button></div>` : ""}`;
 }
