@@ -1342,15 +1342,13 @@ function renderComp() {
   $("c-pod-title").textContent = ph === "after" ? "Winners" : "Top 3 so far";
   $("c-pod-note").textContent = ph === "after" ? `${dayUTC(ev.start)} – ${dayUTC(ev.end)}` : ph === "live" ? "official · live" : "";
   $("c-podium").previousElementSibling.hidden = $("c-podium").hidden = ph === "before";
-  // the PnL column shows once there is a figure for anyone (see pnlFor)
-  const showPnl = [...ranked, ...waiting].some((r) => r.pnl != null);
   const top3 = ranked.slice(0, 3);
   $("c-podium").innerHTML = ph === "before" ? "" : !top3.length
     ? `<div class="card pod-empty">Nobody has qualified yet: it takes ${minVol ?? ""} USDC of volume after joining.</div>`
     : top3.map((r, i) => `<div class="card pod p${i + 1}">
         <div class="top"><span class="place">${i + 1}</span>${avatar(r, "md")}<span class="name"><span>${esc(r.u)}</span>${r.v ? VER : ""}</span></div>
         <div class="pnl num">${money(r.vol, false)}</div>
-        <div class="sub"><span><b class="num">${prizeFor(r.rank)}</b></span>${showPnl && r.pnl != null ? `<span><b class="num ${cls(r.pnl)}">${money(r.pnl)}</b> PnL</span>` : ""}</div>
+        <div class="sub"><span><b class="num">${prizeFor(r.rank)}</b></span></div>
       </div>`).join("");
 
   // the board: XO's ranking, the prize each place pays, and who still needs volume to qualify
